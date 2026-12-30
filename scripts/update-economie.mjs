@@ -32,11 +32,15 @@ async function readVeille() {
     content = await fs.readFile(COMPONENT, 'utf8');
   } catch (error) {
     if (error.code !== 'ENOENT') throw error;
-    return empty;
+    content = '';
   }
   const start = content.indexOf(START);
   const end = content.indexOf(END);
-  if (start === -1 && end === -1) return empty;
+  if (start === -1 && end === -1) {
+    await fs.mkdir('src/components', { recursive: true });
+    await fs.writeFile(COMPONENT, empty);
+    return empty;
+  }
   if (start < 0 || end < start || start !== content.lastIndexOf(START) || end !== content.lastIndexOf(END)) {
     throw Error('Marqueurs de veille incomplets ou ambigus dans ' + COMPONENT);
   }
