@@ -37,7 +37,7 @@ jobs:
         run: npm run build
       - name: Publier si un fait nouveau a été validé
         run: |
-          git add src/pages/economie.astro src/pages/economie/
+          git add src/components/VeilleEconomie.astro src/pages/economie/
           if git diff --cached --quiet; then
             echo "Aucune nouveauté validée : page et date inchangées."
             exit 0
