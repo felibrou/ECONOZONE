@@ -1,9 +1,10 @@
 ---
 import Layout from '../../layouts/Layout.astro';
 
-// Dernière édition publiée : clôture BRVM du 29 décembre 2026.
+// Dernière édition publiée : point de mi-journée du 30 décembre 2026.
 
 const editions = [
+  { date: '2026-12-30', label: 'Mercredi 30 décembre 2026', type: 'Point de mi-journée', href: '/essentiel/2026-12-30-midi' },
   { date: '2026-12-29', label: 'Mardi 29 décembre 2026', type: 'Clôture BRVM', href: '/essentiel/2026-12-29-cloture' },
   { date: '2026-12-29', label: 'Mardi 29 décembre 2026', type: 'Point de mi-journée', href: '/essentiel/2026-12-29-midi' },
   { date: '2026-12-28', label: 'Lundi 28 décembre 2026', type: 'Clôture BRVM', href: '/essentiel/2026-12-28-cloture' },
@@ -172,3 +173,4 @@ const editions = [
   .archive-type { font-size: 12px; color: var(--label); }
 .edition .macro td.numeric,.edition .commodities td:nth-child(2){white-space:normal!important}
 </style>
+
