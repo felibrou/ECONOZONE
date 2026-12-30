@@ -4,7 +4,7 @@ import fs from 'node:fs/promises';
 import { PROVIDERS } from './providers.mjs';
 
 const DIRECT_STYLE = ' Rédige directement les faits et les mécanismes économiques. Supprime les phrases explicatives à contrario hors sujet et les consignes au rédacteur. Précise positivement les dates, unités, périmètres et statuts utiles. Nomme chaque opération et son émetteur avant son montant.';
-const PAGE = 'src/pages/economie.astro';
+const COMPONENT = 'src/components/VeilleEconomie.astro';
 const START = '<!-- VEILLE-ECONOMIE-DEBUT -->';
 const END = '<!-- VEILLE-ECONOMIE-FIN -->';
 // Rotation équilibrée entre les huit pays UEMOA et deux économies voisines.
@@ -25,20 +25,22 @@ const dateFR = d => new Intl.DateTimeFormat('fr-FR',{day:'numeric',month:'long',
 const hostOK = host => allowed.some(d => host === d || host.endsWith('.'+d)) ||
   /(^|\.)(gov|gouv)\.[a-z.]+$/.test(host);
 
-function ensureManagedZone(page) {
-  const hasStart=page.includes(START), hasEnd=page.includes(END);
-  if(hasStart && hasEnd) return page;
-  if(hasStart !== hasEnd) throw Error('Zone de veille Économie incomplète : un seul marqueur est présent');
-
-  const emptyZone='\n'+START+'\n'+END+'\n';
-  const economySection=/<section\s+id=["']economie["'][^>]*>[\s\S]*?<\/section>/i;
-  if(economySection.test(page)) {
-    return page.replace(economySection, match => match+emptyZone);
+async function readVeille() {
+  const empty = START + '\n<p>Aucun fait économique validé pour le moment.</p>\n' + END + '\n';
+  let content;
+  try {
+    content = await fs.readFile(COMPONENT, 'utf8');
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+    return empty;
   }
-  if(page.includes('</article>')) {
-    return page.replace('</article>', emptyZone+'</article>');
+  const start = content.indexOf(START);
+  const end = content.indexOf(END);
+  if (start === -1 && end === -1) return empty;
+  if (start < 0 || end < start || start !== content.lastIndexOf(START) || end !== content.lastIndexOf(END)) {
+    throw Error('Marqueurs de veille incomplets ou ambigus dans ' + COMPONENT);
   }
-  throw Error('Impossible d’initialiser la zone de veille Économie : structure de page inconnue');
+  return content;
 }
 
 async function openAI(instructions,input) {
@@ -59,10 +61,7 @@ async function main() {
   const now=new Date(), today=now.toISOString().slice(0,10);
   const country=countries[Math.floor(now.getTime()/86400000)%countries.length];
   const sources=await fs.readFile('ECONOMIE_SOURCES.md','utf8');
-  let page=await fs.readFile(PAGE,'utf8');
-  const normalizedPage=ensureManagedZone(page);
-  const zoneWasInitialized=normalizedPage!==page;
-  page=normalizedPage;
+  const page = await readVeille();
   const previous=page.slice(page.indexOf(START),page.indexOf(END));
   const research=await openAI(
     'Tu es documentaliste économique de l’Afrique de l’Ouest. Recherche les sources en ligne. Retourne UNIQUEMENT un JSON valide : {"items":[{"kind":"focus_macro|focus_social|company|news","title":"titre précis","summary":"2 à 4 phrases analytiques dont les chiffres sont dans la source","url":"URL directe","source":"nom","published":"AAAA-MM-JJ","event_date":"AAAA-MM-JJ","data_period":"année/trimestre des données si focus"}]}. Fournis exactement un focus_macro (PIB, inflation, crédit, dette ou comptes extérieurs) ET un focus_social (emploi, revenu par habitant, pauvreté, santé, éducation, coût de la vie ou données microéconomiques d’entreprises et ménages) pour le pays imposé, idéalement des sources primaires comparables et avec période explicite. Ces données de fond peuvent être anciennes mais doivent être les dernières disponibles. Ajoute 1 à 2 nouvelles d’entreprises des sept derniers jours, priorité aux sociétés cotées à la BRVM, puis grandes entreprises publiques et privées non cotées, avec résultat publié, investissement, contrat, financement ou décision vérifiable ; précise explicitement si elles sont cotées à la BRVM. Si possible, une entreprise du pays du jour. Cherche le Bulletin officiel de la cote et les communiqués des émetteurs. Ajoute éventuellement une nouvelle économique récente. Vérifie les nouvelles notations de crédit souveraines et d’entreprises auprès de Bloomfield Investment Corporation, Moody’s, S&P Global Ratings, Fitch Ratings, JCR, GCR Ratings et Agusto & Co. Précise agence, émetteur, échelle, monnaie, maturité, note, perspective et date. Un score de risque pays sur 10 n’est pas une note souveraine internationale. Ne reprends aucune note si la fiche originale ou un dépôt officiel n’est pas accessible. N’invente ni valeurs ni événements. Exclure les faits déjà traités. Si une catégorie n’a aucune source solide, omets-la. Les médias servent de veille ; préférer communiqué officiel et rapport daté.',
@@ -72,12 +71,7 @@ async function main() {
   try { items=JSON.parse(research.replace(/^\`\`\`(?:json)?\s*|\s*\`\`\`$/g,'')).items; }
   catch { throw Error('Réponse de recherche non JSON : publication interrompue'); }
   if(!Array.isArray(items) || !items.length) {
-    if(zoneWasInitialized) {
-      await fs.writeFile(PAGE,page);
-      console.log('Zone de veille initialisée. Aucun fait vérifiable à publier.');
-    } else {
-      console.log('Aucun fait vérifiable. Page inchangée.');
-    }
+    console.log('Aucun sujet validé. Veille inchangée.');
     return;
   }
   const checked=[];
@@ -111,12 +105,7 @@ async function main() {
   const businesses=checked.filter(i=>i.kind==='company').slice(0,2);
   const news=checked.filter(i=>i.kind==='news').slice(0,2);
   if(!focused.length && !businesses.length && !news.length) {
-    if(zoneWasInitialized) {
-      await fs.writeFile(PAGE,page);
-      console.log('Zone de veille initialisée. Aucun sujet validé à publier.');
-    } else {
-      console.log('Aucun sujet validé. Page inchangée.');
-    }
+    console.log('Aucun sujet validé. Veille inchangée.');
     return;
   }
   const date=dateFR(now);
@@ -135,11 +124,8 @@ async function main() {
     (news.length?'\n    <h3>Autres décisions économiques</h3>\n'+
       news.map(article).join('\n'):'')+
     '\n  </section>\n  '+END;
-  let next=page.slice(0,page.indexOf(START))+zone+page.slice(page.indexOf(END)+END.length);
-  next=next.replace(/<time datetime="[^"]+">\s*[^<]+\s*<\/time>/,
-    '<time datetime="'+now.toISOString()+'">'+date+' à '+
-    new Intl.DateTimeFormat('fr-FR',{hour:'2-digit',minute:'2-digit',hour12:false,timeZone:'UTC'}).format(now).replace(':',' h ')+' GMT</time>');
-  await fs.writeFile(PAGE,next);
+  const next = page.slice(0, page.indexOf(START)) + zone + page.slice(page.indexOf(END) + END.length);
+  await fs.writeFile(COMPONENT, next);
   const archivePath='src/pages/economie/'+today+'.astro';
   const existed=await fs.access(archivePath).then(()=>true,()=>false);
   if(existed) {
