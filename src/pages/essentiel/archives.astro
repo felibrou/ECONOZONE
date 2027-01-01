@@ -1,9 +1,10 @@
 ---
 import Layout from '../../layouts/Layout.astro';
 
-// Dernière édition publiée : point de mi-journée du 1er janvier 2027 (jour férié).
+// Dernière édition publiée : édition de l’après-midi du 1er janvier 2027 (jour férié).
 
 const editions = [
+  { date: '2027-01-01', label: 'Vendredi 1er janvier 2027', type: 'Clôture BRVM — journée sans cotation', href: '/essentiel/2027-01-01-cloture' },
   { date: '2027-01-01', label: 'Vendredi 1er janvier 2027', type: 'Point de mi-journée', href: '/essentiel/2027-01-01-midi' },
   { date: '2026-12-31', label: 'Jeudi 31 décembre 2026', type: 'Clôture BRVM', href: '/essentiel/2026-12-31-cloture' },
   { date: '2026-12-31', label: 'Jeudi 31 décembre 2026', type: 'Point de mi-journée', href: '/essentiel/2026-12-31-midi' },
